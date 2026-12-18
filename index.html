@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qtile — quasicrystal tilings</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<aside id="panel">
+  <header>
+    <h1>qtile <span>quasicrystal tilings</span></h1>
+    <button id="collapse" title="Hide / show the panel">⟨</button>
+  </header>
+  <select id="mode" aria-label="Mode"></select>
+  <p id="blurb"></p>
+  <div id="params"></div>
+  <div id="export"></div>
+  <div class="buttons">
+    <button id="btnPNG" title="Raster image at the chosen width">PNG</button>
+    <button id="btnSVG" title="Vector image">SVG</button>
+    <button id="btn3D" title="3D model in the chosen format">3D</button>
+  </div>
+  <div class="buttons small">
+    <button id="btnSave" title="Save these settings as JSON">Save settings</button>
+    <button id="btnLoad" title="Load settings from JSON">Load</button>
+    <button id="btnReset" title="Defaults for this mode">Reset</button>
+    <button id="btnFit" title="Fit the view">Fit</button>
+  </div>
+  <input type="file" id="fileLoad" accept=".json,application/json" hidden>
+</aside>
+<main id="stage">
+  <canvas id="view2d"></canvas>
+  <canvas id="view3d"></canvas>
+  <canvas id="inset"></canvas>
+  <div id="status"></div>
+  <div id="hint"></div>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

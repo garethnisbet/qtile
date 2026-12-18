@@ -1,0 +1,11 @@
+{
+  "name": "qtile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser tool for Penrose tilings, cut-and-project quasicrystals (2D and icosahedral 3D) and photonic quasicrystal patterns, with SVG, PNG and 3D export.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "serve": "python3 serve.py"
+  }
+}
