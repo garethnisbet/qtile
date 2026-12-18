@@ -30,6 +30,11 @@ Choose a mode from the drop-down at the top of the left panel:
 
 - **2D**: drag to pan, scroll to zoom, double-click to fit.
 - **3D**: drag to rotate, right-drag to pan, scroll to zoom.
+- **Visibility box** (3D, top of the panel): **Place** a box, then drag its
+  arrows to move it, or switch to **Rotate** / **Scale** (keys T / R / S).
+  **Showing: inside / outside** picks which side stays visible; **Clear**
+  removes it, and placing it again brings it back where it was. Exports follow
+  the box.
 - **Fit** (bottom of the panel) recentres either view.
 - Double-click any slider to reset it to its default.
 - Click **⟨** at the top to hide the panel.

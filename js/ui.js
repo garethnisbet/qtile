@@ -7,7 +7,9 @@
 //   { key, type: 'check', label, value }
 //   { key, type: 'select', label, options: [[v, text]...], value }
 //   { key, type: 'color', label, value }
-//   { type: 'note', text }                                 small help line
+//   { type: 'note', text }                                 small help line (text may be (params) => html)
+//   { type: 'button', label, action: async (params) => {} } runs action, then redraws
+//   { key, type: 'hidden', value }                         stored param with no control
 //   show: (params) => bool   hide the control unless true
 // ============================================================
 
@@ -45,10 +47,27 @@ export function buildPanel(root, schema, params, onChange) {
       rows.push({ s, el: det });
       continue;
     }
+    if (s.type === 'hidden') continue;
     const row = document.createElement('div');
     row.className = `row row-${s.type}`;
     if (s.type === 'note') {
-      row.innerHTML = `<div class="note">${s.text}</div>`;
+      row.innerHTML = `<div class="note"></div>`;
+      const note = row.firstChild;
+      note.innerHTML = typeof s.text === 'function' ? s.text(params) : s.text;
+      body.appendChild(row);
+      rows.push({ s, el: row, note });
+      continue;
+    }
+    if (s.type === 'button') {
+      const btn = document.createElement('button');
+      btn.textContent = s.label;
+      if (s.title) btn.title = s.title;
+      btn.addEventListener('click', async () => {
+        try { await s.action(params); } catch (e) { console.warn(e); }
+        set({});
+        onChange(params, s.key || 'button');
+      });
+      row.appendChild(btn);
       body.appendChild(row);
       rows.push({ s, el: row });
       continue;
@@ -117,7 +136,10 @@ export function buildPanel(root, schema, params, onChange) {
 
   function refresh() {
     // Show/hide conditional rows; a hidden group hides its body too.
-    for (const r of rows) if (r.s.show) r.el.style.display = r.s.show(params) ? '' : 'none';
+    for (const r of rows) {
+      if (r.s.show) r.el.style.display = r.s.show(params) ? '' : 'none';
+      if (r.note && typeof r.s.text === 'function') r.note.innerHTML = r.s.text(params);
+    }
   }
 
   function set(p) {

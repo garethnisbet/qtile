@@ -22,6 +22,22 @@
   </header>
   <select id="mode" aria-label="Mode"></select>
   <p id="blurb"></p>
+  <details id="visbox" class="group" open hidden>
+    <summary>Visibility box</summary>
+    <div class="group-body">
+      <button id="vbPlace" class="wide" title="Place the box (again: re-fit it to the scene)">Place visibility box</button>
+      <div class="buttons vb3">
+        <button id="vbMove" title="Move (T)">Move</button>
+        <button id="vbRotate" title="Rotate (R)">Rotate</button>
+        <button id="vbScale" title="Scale (S)">Scale</button>
+      </div>
+      <div class="buttons vb2">
+        <button id="vbSide" title="Show what is inside or outside the box">Showing: inside</button>
+        <button id="vbClear" title="Remove the box; placing it again restores it">Clear</button>
+      </div>
+      <div class="note vbnote">Hides whole cells, atoms and bonds by their centre (surfaces per pixel) · T / R / S · exports follow the box</div>
+    </div>
+  </details>
   <div id="params"></div>
   <div id="export"></div>
   <div class="buttons">

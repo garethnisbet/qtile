@@ -27,10 +27,14 @@ details.group[open] summary::before { transform: rotate(90deg); }
 
 .row { display: grid; grid-template-columns: 112px 1fr 58px; align-items: center; gap: 6px; margin-bottom: 5px; }
 .row label { color: #a4a8c0; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-check, .row-note { grid-template-columns: 1fr; }
+.row-check, .row-note, .row-button { grid-template-columns: 1fr; }
+.row-button button { padding: 5px 4px; font-size: 11.5px; background: #1f2033; }
 .row-check label { display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: normal; }
 .row-select, .row-color { grid-template-columns: 112px 1fr; }
 .note { color: #c9a35a; font-size: 11px; }
+.note table.mat { font-family: ui-monospace, monospace; color: #c8ccdc; border-collapse: collapse; margin: 3px 0; }
+.note table.mat td { padding: 0 6px; text-align: right; }
+.note .err { color: #ff7b7b; }
 
 input[type=range] { width: 100%; accent-color: #7c8cff; height: 16px; }
 input[type=number], select {
@@ -67,3 +71,12 @@ button:disabled { opacity: 0.5; cursor: wait; }
   background: rgba(14,14,20,0.75); padding: 4px 8px; border-radius: 4px; max-width: calc(100% - 300px);
 }
 #hint { left: auto; right: 12px; color: #778; }
+
+/* visibility box */
+#visbox button.wide { width: 100%; padding: 6px 4px; }
+#visbox .buttons { margin-top: 5px; }
+#visbox .buttons.vb3 { grid-template-columns: repeat(3, 1fr); }
+#visbox .buttons.vb2 { grid-template-columns: 1fr 1fr; }
+#visbox .buttons button { padding: 5px 2px; font-size: 11.5px; background: #1f2033; }
+#visbox button.active { background: #2f6db5; color: #fff; }
+#visbox .vbnote { color: #6f7390; font-size: 10px; margin-top: 4px; text-align: center; }

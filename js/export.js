@@ -136,8 +136,9 @@ export function ballAndStick(desc, { ball = 0.08, strut = 0.03, segments = 10 } 
       col.push(c.r, c.g, c.b);
     }
   };
-  if (desc.points && ball > 0) {
-    const s = new THREE.IcosahedronGeometry(ball, 1);
+  const R = desc.points ? (desc.points.exportR ?? ball) : 0;
+  if (desc.points && R > 0) {
+    const s = new THREE.IcosahedronGeometry(R, desc.points.exportR ? 2 : 1);
     const m4 = new THREE.Matrix4();
     desc.points.pos.forEach((p, i) => {
       const c = desc.points.col[i];

@@ -54,13 +54,43 @@ Nothing is fetched from the network: Three.js r168 is copied into `vendor/three/
     rhombohedra (3D Penrose).
   - **Window**: 6D points accepted by the rhombic triacontahedron or a sphere.
 
-  Controls: phason shift (3), phason strain (3×3, DMS convention:
-  Q⊥ − M·Q∥ is tested against the window), and slab cuts normal to the 5-, 3- or
-  2-fold axis. Display: E∥ or E⊥ view with the window wireframe, cell shrink and
-  opacity, vertices coloured by |E⊥|.
+  Controls: phason shift (3), phason strain, and slab cuts normal to the 5-,
+  3- or 2-fold axis. Display: E∥ or E⊥ view with the window wireframe, cell
+  shrink and opacity, vertices coloured by |E⊥|.
+
+  **Draw** switches between the rhombohedra, atoms at the vertices, or both.
+  Atoms have their own radius and can be coloured by coordination number
+  (tiling edges per vertex, 4–12; the status bar shows a histogram for the
+  interior), by |E⊥|, or in one colour. Exports use the atom radius.
+
+  **Phason strain from DMS fits.** Presets hold the i-AlPdMn fits: annealed,
+  scan 913123 (slider state and tripfit), and not annealed, scan 913232.
+  *Load DMS JSON* reads any icosahedral `slider_state_*.json` or fit config
+  (`fit_result.res_x`, else `initial_guess[15:24]`) or tripfit config
+  (`crystal.phason`). DMS applies M in reciprocal space, Q∥ → Q∥ + M·Q⊥. The
+  equivalent real-space strain is A = Mᵀ: a point is kept when x⊥ − A·x∥ ∈ W,
+  and the multigrid normals become e∥ + M·e⊥, which are exactly the DMS
+  distorted vectors. Measured strains are ~10⁻³, so an amplification slider
+  (default ×50) makes the effect visible over a few edges. The manual 3×3
+  sliders (A, real space) are added on top. *E⊥ minus strain* plots
+  x⊥ − A·x∥, which brings the strained cloud back inside the window. The window
+  method keeps the triacontahedral atomic surface fixed. The strained multigrid
+  matches a window whose generators are h_j − A·e∥_j; the tests check this
+  equivalence exactly.
 - **Photonic — 3D isosurface.** 12 icosahedral waves (or 6, or a cubic
   reference). Controls: iso level, resolution, phason shift and strain, and
   "cap at the box", which closes the surface so the STL can be printed.
+
+**Visibility box** (3D modes, top of the panel; ported from RobotVisualisation).
+Place an oriented box, then move, rotate or scale it with its gizmo (T / R / S).
+Choose whether the inside or the outside stays visible. The scene itself is never
+changed:
+- Cells, atoms and bonds are kept or hidden whole, by their centre: the
+  vertex shader collapses hidden ones.
+- The photonic isosurface is cut per pixel.
+- **Clear** removes the box; **Place** brings it back where it was.
+- SVG and 3D exports apply the same test, so they match the view. PNG
+  renders leave the box and gizmo out.
 
 Double-click a slider to reset it. The URL hash holds the mode and every
 parameter you changed, so a link reproduces the view. **Save settings** and
@@ -87,6 +117,7 @@ js/main.js        app shell: modes, rebuild, export buttons, URL state
 js/ui.js          panel built from each mode's parameter schema
 js/view2d.js      canvas view (pan/zoom), scene → SVG / PNG
 js/view3d.js      Three.js view, scene → depth-sorted SVG / PNG
+js/visbox.js      visibility clip box: gizmo, shader clip, export filter
 js/export.js      extrusion, relief, ball-and-stick, GLB/STL/OBJ/PLY
 js/math/          penrose, stars (incl. the DMS matrix), multigrid, cutproject,
                   zonotope (windows), photonic, surface (isolines, surface nets),

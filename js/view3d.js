@@ -4,7 +4,8 @@
 // A 3D scene description (built by a mode, independent of Three.js):
 //   points: { pos:[[x,y,z]], col:[[r,g,b]], r }          spheres
 //   edges:  { segs:[[a,b]], col:'#hex', opacity }         line segments
-//   quads:  { list:[[p0,p1,p2,p3]], col:[[r,g,b]], opacity }   flat faces
+//   quads:  { list:[[p0,p1,p2,p3]], col:[[r,g,b]], opacity, centres? }  flat faces
+//           (centres: one point per face, e.g. its cell centre, for the visibility box)
 //   mesh:   { positions, indices, col:'#hex', opacity, flat }  triangle mesh
 //   wire:   { segs, col }                                  overlay lines (window, box)
 //   background, axes: bool
@@ -13,6 +14,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { applyClip } from './visbox.js';
 
 export class View3D {
   constructor(canvas) {
@@ -36,6 +38,8 @@ export class View3D {
     this.group = new THREE.Group();
     this.scene.add(this.group);
     this.desc = null;
+    this.overlays = [];   // helpers left out of PNG renders (visibility box, gizmo)
+    this.visbox = null;
     this.autoRotate = false;
     this._loop = this._loop.bind(this);
     requestAnimationFrame(this._loop);
@@ -86,6 +90,7 @@ export class View3D {
     next.add(this.light);
     this.camera = next;
     this.controls.object = next;
+    this.visbox?.setCamera(next);
     this.controls.update();
     this.requestRender();
   }
@@ -118,7 +123,7 @@ export class View3D {
     this.desc = desc;
     this.clear();
     this.scene.background = new THREE.Color(desc.background || '#111');
-    for (const o of buildObjects(desc)) this.group.add(o);
+    for (const o of buildObjects(desc, { clip: true })) this.group.add(o);
     if (refit) this.fit(desc.radius || 5);
     this.requestRender();
   }
@@ -129,6 +134,8 @@ export class View3D {
     const pr = this.renderer.getPixelRatio();
     const scale = widthPx / r.width;
     const bg = this.scene.background;
+    const shown = this.overlays.map((o) => o.visible);
+    this.overlays.forEach((o) => { o.visible = false; });
     if (transparent) { this.scene.background = null; this.renderer.setClearColor(0x000000, 0); }
     this.renderer.setPixelRatio(scale);
     this.renderer.setSize(r.width, r.height, false);
@@ -136,6 +143,7 @@ export class View3D {
     const out = document.createElement('canvas');
     out.width = this.canvas.width; out.height = this.canvas.height;
     out.getContext('2d').drawImage(this.canvas, 0, 0);
+    this.overlays.forEach((o, i) => { o.visible = shown[i]; });
     this.scene.background = bg;
     this.renderer.setClearColor(0x000000, 1);
     this.renderer.setPixelRatio(pr);
@@ -148,7 +156,7 @@ export class View3D {
 const toColor = (c) => (typeof c === 'string' ? new THREE.Color(c) : new THREE.Color(c[0], c[1], c[2]));
 
 /** Three.js objects for a scene description (also used for 3D export). */
-export function buildObjects(desc, { forExport = false } = {}) {
+export function buildObjects(desc, { forExport = false, clip = false } = {}) {
   const objs = [];
   if (desc.quads && desc.quads.list.length) {
     const q = desc.quads;
@@ -165,6 +173,14 @@ export function buildObjects(desc, { forExport = false } = {}) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (clip) {
+      const cen = new Float32Array(n * 18);
+      q.list.forEach((p, i) => {
+        const c = q.centres ? q.centres[i] : [0, 1, 2].map((k) => (p[0][k] + p[1][k] + p[2][k] + p[3][k]) / 4);
+        for (let t = 0; t < 6; t++) cen.set(c, i * 18 + t * 3);
+      });
+      g.setAttribute('aVisCentre', new THREE.BufferAttribute(cen, 3));
+    }
     g.computeVertexNormals();
     const op = q.opacity ?? 1;
     const m = new THREE.MeshStandardMaterial({
@@ -172,6 +188,7 @@ export function buildObjects(desc, { forExport = false } = {}) {
       transparent: op < 1, opacity: op, depthWrite: op >= 1,
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     });
+    if (clip) applyClip(m, 'attr');
     const mesh = new THREE.Mesh(g, m);
     mesh.name = 'cells';
     objs.push(mesh);
@@ -187,6 +204,7 @@ export function buildObjects(desc, { forExport = false } = {}) {
       color: toColor(s.col), side: THREE.DoubleSide, flatShading: !!s.flat, roughness: 0.4, metalness: 0.15,
       transparent: op < 1, opacity: op, depthWrite: op >= 1, wireframe: !!s.wireframe,
     });
+    if (clip) applyClip(m, 'fragment');
     const mesh = new THREE.Mesh(g, m);
     mesh.name = 'surface';
     objs.push(mesh);
@@ -195,6 +213,7 @@ export function buildObjects(desc, { forExport = false } = {}) {
     const p = desc.points;
     const geo = new THREE.IcosahedronGeometry(p.r, forExport ? 1 : 2);
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1 });
+    if (clip) applyClip(mat, 'instance');
     const inst = new THREE.InstancedMesh(geo, mat, p.pos.length);
     const m4 = new THREE.Matrix4();
     p.pos.forEach((v, i) => {
@@ -213,7 +232,17 @@ export function buildObjects(desc, { forExport = false } = {}) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const op = e.opacity ?? 1;
-    const ls = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: toColor(e.col), transparent: op < 1, opacity: op }));
+    const lm = new THREE.LineBasicMaterial({ color: toColor(e.col), transparent: op < 1, opacity: op });
+    if (clip && key === 'edges') {
+      const cen = new Float32Array(e.segs.length * 6);
+      e.segs.forEach(([a, b], i) => {
+        const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+        cen.set(c, i * 6); cen.set(c, i * 6 + 3);
+      });
+      g.setAttribute('aVisCentre', new THREE.BufferAttribute(cen, 3));
+      applyClip(lm, 'attr');
+    }
+    const ls = new THREE.LineSegments(g, lm);
     ls.name = key;
     objs.push(ls);
   }
@@ -237,7 +266,7 @@ const shade = (c, k) => {
  * Faces are flat-shaded by their normal against the view direction.
  */
 export function sceneToSVG3D(view, opts = {}) {
-  const desc = view.desc;
+  const desc = opts.desc || view.desc;
   const cam = view.camera;
   const r = view.canvas.getBoundingClientRect();
   const W = opts.widthPx || Math.round(r.width), H = Math.round((W * r.height) / r.width);

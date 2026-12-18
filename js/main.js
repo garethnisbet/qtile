@@ -5,6 +5,7 @@
 import { buildPanel, defaults } from './ui.js';
 import { View2D, sceneToSVG } from './view2d.js';
 import { View3D, sceneToSVG3D } from './view3d.js';
+import { VisBox, filterDesc } from './visbox.js';
 import { download, downloadCanvas, extrude2D, reliefSolid, exportGroup3D, export3D } from './export.js';
 import * as THREE from 'three';
 
@@ -38,6 +39,8 @@ const $ = (id) => document.getElementById(id);
 const cv2 = $('view2d'), cv3 = $('view3d');
 const view2 = new View2D(cv2, $('inset'));
 const view3 = new View3D(cv3);
+const visbox = new VisBox(view3);
+view3.visbox = visbox;
 const state = { mode: null, params: {}, exp: defaults(EXPORT_SCHEMA), scene: null, perMode: {} };
 
 // --------------------------------------------------------------- modes
@@ -52,7 +55,9 @@ sel.addEventListener('change', () => setMode(sel.value));
 function setMode(id, params) {
   const m = MODES.find((x) => x.id === id) || MODES[0];
   if (state.mode) state.perMode[state.mode.id] = state.params;
+  if (state.mode && state.mode.id !== m.id) { visbox.clear(); visbox.lastPose = null; }
   state.mode = m;
+  $('visbox').hidden = m.kind !== '3d';
   sel.value = m.id;
   state.params = { ...defaults(m.params), ...(state.perMode[m.id] || {}), ...(params || {}) };
   $('blurb').textContent = m.blurb || '';
@@ -138,7 +143,7 @@ $('btnSVG').addEventListener('click', () => {
   let svg;
   if (state.mode.kind === '2d') {
     svg = sceneToSVG(state.scene, { bounds: e.crop ? view2.viewBounds() : state.scene.bounds, widthPx: 1200, transparent: e.transparent });
-  } else svg = sceneToSVG3D(view3, { widthPx: 1600, transparent: e.transparent });
+  } else svg = sceneToSVG3D(view3, { widthPx: 1600, transparent: e.transparent, desc: filterDesc(state.scene) });
   download(`${fname()}.svg`, svg, 'image/svg+xml');
 });
 
@@ -156,7 +161,7 @@ $('btn3D').addEventListener('click', async () => {
       if (state.scene.heightmap) grp.add(reliefSolid(state.scene.heightmap, { height: e.relH, base: Math.max(0.01, e.exBase) }));
       else grp.add(extrude2D(state.scene, { height: e.exH, gap: e.exGap, base: e.exBase }));
     } else {
-      grp = exportGroup3D(state.scene, { solidify: e.solid || e.fmt === 'stl', ball: e.ball, strut: e.strut });
+      grp = exportGroup3D(filterDesc(state.scene), { solidify: e.solid || e.fmt === 'stl', ball: e.ball, strut: e.strut });
     }
     await export3D(grp, e.fmt, fname());
     $('status').textContent = old;
@@ -223,3 +228,28 @@ $('collapse').addEventListener('click', () => {
 const init = loadHash();
 setMode(init.mode, init.params);
 window.qtile = { state, view2, view3, rebuild, setMode };
+
+// ---------------------------------------------------------- visibility box
+function visboxUI() {
+  $('vbSide').textContent = `Showing: ${visbox.outside ? 'outside' : 'inside'}`;
+  for (const [id, m] of [['vbMove', 'translate'], ['vbRotate', 'rotate'], ['vbScale', 'scale']]) {
+    $(id).classList.toggle('active', visbox.active && visbox.mode === m);
+    $(id).disabled = !visbox.active;
+  }
+  $('vbSide').disabled = $('vbClear').disabled = !visbox.active;
+  $('vbPlace').textContent = visbox.active ? 'Re-fit visibility box' : 'Place visibility box';
+}
+visbox.onChange = visboxUI;
+$('vbPlace').addEventListener('click', () => visbox.place((state.scene && state.scene.radius) || 5));
+$('vbMove').addEventListener('click', () => visbox.setMode('translate'));
+$('vbRotate').addEventListener('click', () => visbox.setMode('rotate'));
+$('vbScale').addEventListener('click', () => visbox.setMode('scale'));
+$('vbSide').addEventListener('click', () => visbox.toggleSide());
+$('vbClear').addEventListener('click', () => visbox.clear());
+addEventListener('keydown', (ev) => {
+  if (!visbox.active || !view3.active || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return;
+  const m = { t: 'translate', r: 'rotate', s: 'scale' }[ev.key.toLowerCase()];
+  if (m) { visbox.setMode(m); ev.preventDefault(); }
+});
+visboxUI();
