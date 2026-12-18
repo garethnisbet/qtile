@@ -5,6 +5,8 @@ and 3D (icosahedral), and photonic-quasicrystal interference patterns. It has
 slider and checkbox controls, and exports **PNG**, **SVG** and **3D models**
 (GLB, STL, OBJ, PLY).
 
+![Icosahedral mode: the 3D Penrose tiling of prolate and oblate rhombohedra with atoms at the vertices, coloured by coordination number](qtile_ico3d.png)
+
 It grew out of three earlier projects:
 
 | Source | What came from it |
