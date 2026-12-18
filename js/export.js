@@ -145,11 +145,13 @@ export function ballAndStick(desc, { ball = 0.08, strut = 0.03, segments = 10 } 
       addGeo(s, m4.makeTranslation(p[0], p[1], p[2]), typeof c === 'string' ? new THREE.Color(c) : new THREE.Color(...c));
     });
   }
-  if (desc.edges && strut > 0) {
-    const cyl = new THREE.CylinderGeometry(strut, strut, 1, segments, 1, false);
-    const c = new THREE.Color(desc.edges.col);
+  for (const set of [].concat(desc.edges || [])) {
+    if (strut <= 0) break;
+    const w = strut * (set.strutScale ?? 1);
+    const cyl = new THREE.CylinderGeometry(w, w, 1, segments, 1, false);
+    const c = new THREE.Color(set.col);
     const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), m4 = new THREE.Matrix4();
-    for (const [a, b] of desc.edges.segs) {
+    for (const [a, b] of set.segs) {
       const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
       const d = B.clone().sub(A), L = d.length();
       if (L < 1e-9) continue;

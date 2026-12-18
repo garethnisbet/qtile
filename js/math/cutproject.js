@@ -20,6 +20,10 @@ import { inside } from './zonotope.js';
  *   strain  optional M, rows = perp dims, cols = d
  *   rho     optional bound on |n| (default from the star's metric)
  *   metric  optional s with |par|²+|perp|² ≥ s|n|² (default |par_0|²+|perp_0|²)
+ *   offset  optional site offset o (length N): the sites are n + o (e.g. ½(1,…,1)
+ *           for body centres); each point then carries site = n + o
+ *   parity  optional 0 / 1: keep only n with Σn ≡ parity (mod 2), as for the
+ *           two node classes of the F-type (face-centred) 6D lattice
  * @returns {{ points: Array<{n, par, perp}>, edges: Array<[i,j,axis]> }}
  */
 export function cutProject(o) {
@@ -38,19 +42,31 @@ export function cutProject(o) {
   if (W.sphere !== undefined) wr = W.sphere * scale + Math.hypot(...W.centre);
   else wr = Math.hypot(...W.centre) + scale * 0.5 * W.h.reduce((a, v) => a + Math.hypot(...v), 0);
   const strainGrow = M ? 1 + Math.max(...M.map((r) => Math.hypot(...r))) : 1;
-  const rho = o.rho ?? Math.sqrt((radius * radius + (wr * strainGrow + radius * (strainGrow - 1)) ** 2) / s) + 1e-6;
+  const off = o.offset || null;
+  const offLen = off ? Math.hypot(...off) : 0;
+  const rho = o.rho ?? offLen + Math.sqrt((radius * radius + (wr * strainGrow + radius * (strainGrow - 1)) ** 2) / s) + 1e-6;
   const R = Math.floor(rho);
   const rho2 = rho * rho;
 
   const points = [];
   const n = new Int32Array(N);
   const par = new Float64Array(d), perp = new Float64Array(dp);
+  if (off) for (let j = 0; j < N; j++) {
+    for (let a = 0; a < d; a++) par[a] += off[j] * star.par[j][a];
+    for (let a = 0; a < dp; a++) perp[a] += off[j] * star.perp[j][a];
+  }
+  const parity = o.parity;
   const r2 = radius * radius;
   const test = new Float64Array(dp);
   const accept = () => {
     let p2 = 0;
     for (let a = 0; a < d; a++) p2 += par[a] * par[a];
     if (p2 > r2) return;
+    if (parity !== undefined) {
+      let t = 0;
+      for (let j = 0; j < N; j++) t += n[j];
+      if ((t & 1) !== parity) return;
+    }
     for (let a = 0; a < dp; a++) {
       let t = perp[a];
       if (M) for (let b = 0; b < d; b++) t -= M[a][b] * par[b];
@@ -62,7 +78,10 @@ export function cutProject(o) {
       for (let a = 0; a < dp; a++) q += (test[a] - W.centre[a]) ** 2;
       ok = q <= (W.sphere * scale) ** 2;
     } else ok = inside(W, test, scale);
-    if (ok) points.push({ n: Array.from(n), par: Array.from(par), perp: Array.from(perp) });
+    if (ok) {
+      const nn = Array.from(n);
+      points.push({ n: nn, site: off ? nn.map((v, j) => v + off[j]) : nn, par: Array.from(par), perp: Array.from(perp) });
+    }
   };
   const rec = (j, norm2) => {
     if (j === N) { accept(); return; }

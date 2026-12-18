@@ -60,6 +60,60 @@ Nothing is fetched from the network: Three.js r168 is copied into `vendor/three/
   3- or 2-fold axis. Display: E∥ or E⊥ view with the window wireframe, cell
   shrink and opacity, vertices coloured by |E⊥|.
 
+  **6D lattice: P or F.** P (primitive) is the tiling above. F (face-centred)
+  is the lattice type of i-AlPdMn and i-AlCuFe: D6 = {n : Σn even}. The sites
+  of the P cell split into four classes:
+  - nodes n0 (Σn even) and n1 (Σn odd);
+  - body centres n + ½(1,…,1): bc0 (Σn even) and bc1 (Σn odd).
+
+  Each class has its own atomic surface: a triacontahedron, or a sphere of
+  equal volume, scaled from the canonical P window. One slider per class sets
+  the scale. A site is kept when π⊥(site) − A·π∥(site) lies inside its surface.
+
+  The defaults follow the Katz–Gratias pattern: edges τ³ : τ² : τ for
+  n0 : n1 : bc1, and bc0 empty. Around an n0 site this gives an n1 icosahedron
+  (r = 1), an n0 icosidodecahedron (1.05) and a bc1 dodecahedron (1.47), the
+  shell sequence of the pseudo-Mackay cluster. This is a simplified model: the
+  published models carve and shell the surfaces and assign Al / Pd / Mn to the
+  pieces, which is not done here. Atoms are coloured by site class. Phason
+  shift and DMS strain apply as in P. Random offsets are ignored, so with the
+  shifts at zero an n0 site sits at the origin.
+
+  **Scaffold tiling (F).** F mode can draw a 3D Penrose tiling under the
+  atoms. The 6D inflation S scales E∥ by τ and E⊥ by −1/τ. Applying Sᵏ to a
+  canonical tiling (window centred at (−τ)ᵏ·c, strain (−1)ᵏτ²ᵏA) gives
+  rhombohedra with edge τᵏ whose corners land on F sites:
+
+  | edge | corners | atoms per cell (defaults) |
+  |---|---|---|
+  | 1 (default) | n0, n1 | ≈ 3 (the atomic scale) |
+  | τ | n0, bc0 | ≈ 12; bc0 is empty by default, so these corners are unoccupied |
+  | τ² | n0, bc1 | ≈ 50 |
+  | τ³ | n0, n1 | ≈ 200 |
+
+  With the default surfaces every corner is an occupied site for edges 1, τ²
+  and τ³. Only cells lying wholly inside the radius are drawn, so every
+  drawn corner carries its atom. The coarse scaffolds need a larger radius:
+  τ² cells appear from radius 7, τ³ from radius 11. The remaining atoms decorate the cells, and the status bar counts the
+  corners per class. The tests check the class of every corner for each edge,
+  and for τ² also that each edge is exactly τ² and each 6D corner projects
+  onto the drawn one. Under phason strain the scaffold comes from a strained
+  multigrid, whose window is slightly sheared. A few corners can then land on
+  unoccupied sites; the status bar reports them as "unoccupied".
+
+  Display: edges, translucent rhombohedra or both. *Atoms shown* picks the
+  atoms inside the scaffold cells (the default: corners plus the atoms inside
+  cells or on their faces), all F sites in the radius, the corners only, or
+  none. The status bar splits the atoms into corners and decoration. With the
+  defaults the edge-1 scaffold carries about 2.1 decorating atoms per cell, all
+  n0 or bc1; every n1 atom is a corner.
+
+  A cut through a symmetric point (all shifts zero) is singular: hundreds of
+  sites lie exactly on a surface boundary, and both members of each
+  phason-flip pair would be accepted. F mode therefore adds a tiny generic
+  offset (~10⁻⁶) to the window centre. The scaffold uses that same centre, so
+  atoms and tiles agree on every boundary case.
+
   **Draw** switches between the rhombohedra, atoms at the vertices, or both.
   Atoms have their own radius and can be coloured by coordination number
   (tiling edges per vertex, 4–12; the status bar shows a histogram for the
@@ -122,7 +176,7 @@ js/view3d.js      Three.js view, scene → depth-sorted SVG / PNG
 js/visbox.js      visibility clip box: gizmo, shader clip, export filter
 js/export.js      extrusion, relief, ball-and-stick, GLB/STL/OBJ/PLY
 js/math/          penrose, stars (incl. the DMS matrix), multigrid, cutproject,
-                  zonotope (windows), photonic, surface (isolines, surface nets),
+                  zonotope (windows), ftype (F-type site classes), dms, photonic, surface (isolines, surface nets),
                   colormaps
 js/modes/         one file per mode: schema + build(params) → scene
 tests/            node --test (multigrid ≡ window method, for Penrose and icosahedral)

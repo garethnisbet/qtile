@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // A 3D scene description (built by a mode, independent of Three.js):
 //   points: { pos:[[x,y,z]], col:[[r,g,b]], r }          spheres
-//   edges:  { segs:[[a,b]], col:'#hex', opacity }         line segments
+//   edges:  { segs:[[a,b]], col:'#hex', opacity }         line segments (or an array of such sets)
 //   quads:  { list:[[p0,p1,p2,p3]], col:[[r,g,b]], opacity, centres? }  flat faces
 //           (centres: one point per face, e.g. its cell centre, for the visibility box)
 //   mesh:   { positions, indices, col:'#hex', opacity, flat }  triangle mesh
@@ -224,8 +224,8 @@ export function buildObjects(desc, { forExport = false, clip = false } = {}) {
     inst.name = 'vertices';
     objs.push(inst);
   }
-  for (const key of ['edges', 'wire']) {
-    const e = desc[key];
+  const lineSets = [...[].concat(desc.edges || []).map((e) => ['edges', e]), ...[].concat(desc.wire || []).map((w) => ['wire', w])];
+  for (const [key, e] of lineSets) {
     if (!e || !e.segs.length) continue;
     const pos = new Float32Array(e.segs.length * 6);
     e.segs.forEach(([a, b], i) => { pos.set(a, i * 6); pos.set(b, i * 6 + 3); });
@@ -301,8 +301,7 @@ export function sceneToSVG3D(view, opts = {}) {
       pushPoly(tri, desc.mesh.col, desc.mesh.opacity ?? 1);
     }
   }
-  for (const key of ['edges', 'wire']) {
-    const e = desc[key];
+  for (const e of [...[].concat(desc.edges || []), ...[].concat(desc.wire || [])]) {
     if (!e) continue;
     const col = hexOf(e.col);
     for (const [a, b] of e.segs) {

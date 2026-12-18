@@ -8,6 +8,7 @@ import { cutProject, liftPerpWithLayer } from '../js/math/cutproject.js';
 import { photonicStar, waves, sampleField } from '../js/math/photonic.js';
 import { isolines, isosurface } from '../js/math/surface.js';
 import { DMS_PRESETS, parseDMS, tilingStrain } from '../js/math/dms.js';
+import { fTypeSites, F_DEFAULT_SCALES, scaffoldTau2, scaffoldTiling, siteKey } from '../js/math/ftype.js';
 
 const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
 const GAMMA5 = [0.13, 0.37, -0.21, 0.08, -0.37];
@@ -146,6 +147,89 @@ test('DMS file parsing: slider_state, initial_guess and tripfit layouts', () => 
   assert.throws(() => parseDMS({ bravais: 'cubic', initial_guess: ig }), /not icosahedral/);
   assert.throws(() => parseDMS({ bravais: 'icosahedral' }), /no phason/);
   assert.deepEqual(tilingStrain(nine, 1)[0], [nine[0], nine[3], nine[6]]);
+});
+
+test('F-type: n0 ∪ n1 with canonical surfaces is the P tiling', () => {
+  const star = icosahedralStar();
+  const half = [0, 1, 2].map((a) => 0.5 * star.perp.reduce((t, h) => t + h[a], 0));
+  const f = fTypeSites({ star, centre: half, scales: { n0: 1, n1: 1, bc0: 0, bc1: 0 }, radius: 4 });
+  const p = cutProject({ star, window: zonotope(star.perp, [0, 0, 0]), radius: 4 });
+  const A = new Set(f.points.map((q) => q.n.join(','))), B = new Set(p.points.map((q) => q.n.join(',')));
+  assert.ok(A.size > 100);
+  assert.equal(A.size, B.size);
+  for (const k of A) assert.ok(B.has(k), k);
+  assert.equal(f.edges.length, p.edges.length);
+  // classes follow the parity of Σn
+  for (const q of f.points) assert.equal(q.cls, (q.n.reduce((a, b) => a + b, 0) & 1) ? 'n1' : 'n0');
+});
+
+test('F-type: Katz–Gratias defaults give the pseudo-Mackay shells around n0', () => {
+  const star = icosahedralStar();
+  const r = fTypeSites({ star, centre: [0, 0, 0], scales: F_DEFAULT_SCALES, radius: 1.6 });
+  const shell = (cls, d) => r.points.filter((q) => q.cls === cls && Math.abs(Math.hypot(...q.par) - d) < 0.01).length;
+  assert.equal(shell('n0', 0), 1);
+  assert.equal(shell('n1', 1), 12);                                  // icosahedron
+  assert.equal(shell('n0', 1.0515), 30); // icosidodecahedron
+  assert.equal(shell('bc1', 1.4733), 20);                              // dodecahedron
+  // body-centre sites carry the ½(1,…,1) offset
+  for (const q of r.points.filter((x) => x.cls === 'bc1')) assert.ok(q.site.every((x) => Math.abs(x - Math.round(x)) === 0.5));
+  assert.equal(r.counts.bc0, 0);
+});
+
+test('F-type: τ² scaffold tiling has edge τ² and every corner is an occupied n0/bc1 site', () => {
+  const star = icosahedralStar();
+  const t2 = ((1 + Math.sqrt(5)) / 2) ** 2;
+  for (const centre of [[0, 0, 0], [0.07, -0.05, 0.11]]) {
+    const R = 8;
+    const sc = scaffoldTau2({ star, centre, radius: R });
+    assert.ok(sc.tiles.length > 50);
+    const f = fTypeSites({ star, centre, scales: F_DEFAULT_SCALES, radius: R });
+    const occ = new Map(f.points.map((q) => [siteKey(q.site), q.cls]));
+    for (const t of sc.tiles) {
+      for (const b of [1, 2, 4]) assert.ok(Math.abs(Math.hypot(...t.verts[b].map((x, a) => x - t.verts[0][a])) - t2) < 1e-9);
+      t.sites.forEach((m, b) => {
+        const cls = occ.get(siteKey(m));
+        assert.ok(cls === 'n0' || cls === 'bc1', `corner ${m} is ${cls}`);
+        // the 6D corner projects onto the drawn corner
+        const par = [0, 1, 2].map((a) => m.reduce((s, x, j) => s + x * star.par[j][a], 0));
+        assert.ok(Math.hypot(...par.map((x, a) => x - t.verts[b][a])) < 1e-9);
+      });
+    }
+  }
+});
+
+test('F-type: scaffold corners land on the predicted classes for each inflation', () => {
+  const star = icosahedralStar();
+  const centre = [0.031, -0.047, 0.022];
+  // Class straight from the 6D coordinates: nodes are integer, body centres
+  // half-integer, and the parity of Σn (n = site − offset) splits each.
+  const classOf = (m) => {
+    const node = m.every((x) => Number.isInteger(Math.round(x * 2) / 2) && Math.abs(x - Math.round(x)) < 1e-9);
+    const n = node ? m.map(Math.round) : m.map((x) => Math.round(x - 0.5));
+    return (node ? 'n' : 'bc') + (n.reduce((a, b) => a + b, 0) & 1);
+  };
+  const expect = { 0: ['n0', 'n1'], 1: ['bc0', 'n0'], 2: ['bc1', 'n0'], 3: ['n0', 'n1'] };
+  for (const k of [0, 1, 2, 3]) {
+    const sc = scaffoldTiling({ star, centre, radius: k === 3 ? 12 : 7, k });
+    assert.ok(sc.tiles.length > 0, `k=${k}`);
+    const seen = new Set();
+    for (const t of sc.tiles) for (const m of t.sites) seen.add(classOf(m));
+    assert.deepEqual([...seen].sort(), expect[k], `k=${k}`);
+  }
+});
+
+test('F-type: whole-cell scaffold (edge 1) has an atom on every corner', () => {
+  const star = icosahedralStar();
+  const centre = [0.031, -0.047, 0.022];
+  const R = 4;
+  const f = fTypeSites({ star, centre, scales: F_DEFAULT_SCALES, radius: R });
+  const occ = new Set(f.points.map((q) => siteKey(q.site)));
+  const sc = scaffoldTiling({ star, centre, radius: R, k: 0 });
+  assert.ok(sc.tiles.length > 50);
+  for (const t of sc.tiles) t.sites.forEach((m, b) => {
+    assert.ok(Math.hypot(...t.verts[b]) <= R + 1e-9);
+    assert.ok(occ.has(siteKey(m)), `corner ${m} has no atom`);
+  });
 });
 
 test('ammann-beenker zonogon is an octagon', () => {

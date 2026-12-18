@@ -94,7 +94,10 @@ export function filterDesc(desc, test = clipTest()) {
     p.pos.forEach((x, i) => { if (test(x)) { pos.push(x); col.push(p.col[i]); } });
     out.points = { ...p, pos, col };
   }
-  if (desc.edges) out.edges = { ...desc.edges, segs: desc.edges.segs.filter(([a, b]) => test(mid(a, b))) };
+  if (desc.edges) {
+    const one = (e) => ({ ...e, segs: e.segs.filter(([a, b]) => test(mid(a, b))) });
+    out.edges = Array.isArray(desc.edges) ? desc.edges.map(one) : one(desc.edges);
+  }
   if (desc.mesh) {
     const { positions: P, indices: I } = desc.mesh;
     const keep = [];
