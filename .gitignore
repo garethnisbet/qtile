@@ -2,3 +2,7 @@ node_modules/
 __pycache__/
 *.pyc
 .DS_Store
+
+# app exports saved into the project folder (the README screenshot is tracked explicitly)
+qtile_*
+!qtile_ico3d.png
